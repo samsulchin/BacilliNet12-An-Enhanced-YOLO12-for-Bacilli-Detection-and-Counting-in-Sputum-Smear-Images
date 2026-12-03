@@ -1,0 +1,25 @@
+No,Group,Architecture,Preprocessing
+1,Identifying the best preprocessing (S1-S6),YOLO12n standard,Raw images
+2,Identifying the best preprocessing (S1-S6),YOLO12n standard,Median filter
+3,Identifying the best preprocessing (S1-S6),YOLO12n standard,CLAHE
+4,Identifying the best preprocessing (S1-S6),YOLO12n standard,CIELAB
+5,Identifying the best preprocessing (S1-S6),YOLO12n standard,Median filter + CLAHE
+6,Identifying the best preprocessing (S1-S6),YOLO12n standard,Full (Median filter + CLAHE + CIELAB)
+7,Architectural modification ablation (S7-S24),YOLO12n + SPD-Conv,Raw images
+8,Architectural modification ablation (S7-S24),YOLO12n + SPD-Conv,Median filter
+9,Architectural modification ablation (S7-S24),YOLO12n + SPD-Conv,CLAHE
+10,Architectural modification ablation (S7-S24),YOLO12n + SPD-Conv,CIELAB
+11,Architectural modification ablation (S7-S24),YOLO12n + SPD-Conv,Median filter + CLAHE
+12,Architectural modification ablation (S7-S24),YOLO12n + SPD-Conv,Full (Median filter + CLAHE + CIELAB)
+13,Architectural modification ablation (S7-S24),YOLO12n + P2 head,Raw images
+14,Architectural modification ablation (S7-S24),YOLO12n + P2 head,Median filter
+15,Architectural modification ablation (S7-S24),YOLO12n + P2 head,CLAHE
+16,Architectural modification ablation (S7-S24),YOLO12n + P2 head,CIELAB
+17,Architectural modification ablation (S7-S24),YOLO12n + P2 head,Median filter + CLAHE
+18,Architectural modification ablation (S7-S24),YOLO12n + P2 head,Full (Median filter + CLAHE + CIELAB)
+19,Architectural modification ablation (S7-S24),BacilliNet12 (SPD-Conv + P2 head),Raw images
+20,Architectural modification ablation (S7-S24),BacilliNet12 (SPD-Conv + P2 head),Median filter
+21,Architectural modification ablation (S7-S24),BacilliNet12 (SPD-Conv + P2 head),CLAHE
+22,Architectural modification ablation (S7-S24),BacilliNet12 (SPD-Conv + P2 head),CIELAB
+23,Architectural modification ablation (S7-S24),BacilliNet12 (SPD-Conv + P2 head),Median filter + CLAHE
+24,Architectural modification ablation (S7-S24),BacilliNet12 (SPD-Conv + P2 head),Full (Median filter + CLAHE + CIELAB) (Proposed)

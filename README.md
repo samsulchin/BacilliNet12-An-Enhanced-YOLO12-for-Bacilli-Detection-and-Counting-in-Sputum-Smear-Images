@@ -1,0 +1,120 @@
+# BacilliNet12: An Enhanced YOLO12 with SPD-Conv and P2 Detection Head for Tuberculosis Bacilli Detection and Counting in Sputum Smear Images
+
+Official reproducible repository for **BacilliNet12**, a lightweight framework for detecting and counting *Mycobacterium tuberculosis* acid-fast bacilli (AFB) in Ziehl–Neelsen (ZN) sputum-smear microscopy images.
+
+BacilliNet12 extends **YOLO12 Nano** (`3.12 M` parameters, `10.4` GFLOPs at `640 × 640`) with:
+- **SPD-Conv (Space-to-Depth Convolution)** replacing the first two strided convolutions to preserve fine spatial detail of thin bacilli.
+- **P2 Detection Head (stride 4)** complementing P3/P4/P5 to recover very small and densely clustered bacilli.
+- **Multi-stage Preprocessing**: Median filter (`3×3`) → CLAHE on `L*` (`clipLimit=2.0`, `8×8`) → CIELAB `a*` red-channel Otsu enhancement (`Eqs. 1–6`).
+
+On the strict **slide-disjoint test partition** (6 held-out patients, 144 FoVs, 1,138 bacilli), BacilliNet12 (S24) achieves **94.05% mAP50**, **43.71% mAP50-95**, **90.58% precision**, **91.47% recall**, **0.80 bacilli/image MAE** (65.52% reduction vs. S1), **93.98 ± 0.23% 5-seed mAP50**, and **78.74 FPS** model-only (**56.66 FPS** end-to-end including CPU preprocessing).
+
+---
+
+## Repository Structure
+
+```text
+Configs/
+    yolo12n-standard.yaml          Standard YOLO12n baseline (S1–S6)
+    yolo12n-spd.yaml               YOLO12n + SPD-Conv (S7–S12)
+    yolo12n-p2.yaml                YOLO12n + P2 head (S13–S18)
+    bacillinet12.yaml              BacilliNet12 = SPD-Conv + P2 head (S19–S24)
+weights/
+    yolo12n_standard.pt            Standard YOLO12n, Full preprocessing (S6)
+    yolo12n-spd_full_best.pt       YOLO12n + SPD-Conv, Full preprocessing (S12)
+    yolo12n-p2_full_best.pt        YOLO12n + P2 head, Full preprocessing (S18)
+    bacillinet12_best.pt           BacilliNet12, Full preprocessing (S24, Proposed)
+spdconv_register.py                Shared SPDConv module & Ultralytics registration
+Preprocessing.py                   Multi-stage Median + CLAHE + CIELAB pipeline (Eqs. 1–6)
+audit_dataset.py                   Two-stage integrity audit (MD5/SHA-256, dHash, SSIM, slide split)
+Training.py                        24-scenario ablation training (Table 2 & Table 3)
+stability_seeds.py                 5-seed stability training (Tables 9–10; original & unified protocol)
+evaluate_frozen.py                 Validation-frozen tau*_val evaluation, counting & bootstrap CIs
+benchmark_speed.py                 GPU model-only + CPU offline end-to-end latency benchmark (Table 8)
+detect_count_compare.py            Qualitative 2x2 visual detection & counting comparison
+scripts/plot_results.py            PR curves, Bland-Altman and counting-error plots from the trained models (Fig. 8a–b & Fig. 9a–b)
+tests/test_preprocessing.py        Unit tests (signed subtraction, empty-mask, clipping, determinism)
+results/                           All synchronized paper tables (Tables 1–15) in CSV format
+weights_map_example.yaml           Scenario-to-weights mapping template
+requirements.txt                   Python dependencies
+CITATION.cff / .zenodo.json        Zenodo archival & citation metadata
+LICENSE                            GNU AGPL-3.0
+```
+
+---
+
+## Installation & Unit Tests
+
+Reference environment (Section 3.5): Windows, Python ≥ 3.10, PyTorch `2.12.0` (CUDA `12.6`), Ultralytics `8.4.157`, NVIDIA GeForce RTX 5090 (32 GB).
+
+```bash
+git clone https://github.com/samsulchin/BacilliNet12-An-Enhanced-YOLO12-for-Bacilli-Detection-and-Counting-in-Sputum-Smear-Images.git
+cd BacilliNet12-An-Enhanced-YOLO12-for-Bacilli-Detection-and-Counting-in-Sputum-Smear-Images
+pip install -r requirements.txt
+
+# Verify preprocessing unit tests (signed subtraction, empty-mask, clipping)
+python -m unittest discover -s tests -v
+```
+
+---
+
+## Dataset Partition (Table 1)
+
+Primary dataset: **1,438 unique ZN-stained sputum smear FoVs** (60 patient slides, 0 bacillus-negative FoVs, 11,447 annotated bacilli) partitioned strictly at the **slide (patient) level**:
+
+| Subset | Slides (Patients) | Unique Images (FoVs) | Mean FoVs/Slide | Total Annotations | Bacilli/Image | Share (%) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| Train | 48 | 1,150 | 23.96 | 9,177 | 7.98 | 80.0 |
+| Val | 6 | 144 | 24.00 | 1,132 | 7.86 | 10.0 |
+| Test | 6 | 144 | 24.00 | 1,138 | 7.90 | 10.0 |
+| **Total** | **60** | **1,438** | **23.97** | **11,447** | **7.96** | **100.0** |
+
+The clinical dataset is not publicly released; to request research access, contact Samsul Arifin (`samsulchin21@gmail.com`).
+
+---
+
+## Quick Usage
+
+```bash
+# 1. Dataset integrity audit (MD5/SHA-256, dHash <= 8, SSIM >= 0.85, slide-disjoint check)
+python audit_dataset.py --data-root /path/to/DATASET_FIX --out-dir manifests
+
+# 2. Multi-stage preprocessing (generates all 5 variants)
+python Preprocessing.py --src /path/to/DATASET_FIX --out-root /path/to/datasets
+
+# 3. Train 24 scenarios (Seed 0, deterministic, Table 2 hyperparameters)
+python Training.py --data-root /path/to/datasets --cfg-dir Configs
+
+# 4. Unified 5-seed stability across architectures (Table 10)
+python stability_seeds.py --data /path/to/datasets/DATASET_FULL_BOOST/data_preprocessed.yaml \
+    --cfg Configs/bacillinet12.yaml --protocol unified --seeds 0 42 128 512 1024
+
+# 5. Validation-frozen threshold selection & test-set counting evaluation (Tables 4, 5, 13)
+python evaluate_frozen.py --weights weights/bacillinet12_best.pt --data-dir /path/to/datasets/DATASET_FULL_BOOST
+
+# 6. Model-only & End-to-End CPU+GPU latency benchmark (Table 8)
+python benchmark_speed.py --data /path/to/datasets/DATASET_FULL_BOOST/data_preprocessed.yaml \
+    --raw-test-images /path/to/DATASET_FIX/test/images --weights-map weights_map_example.yaml
+
+# 7. Figures 8a-b and 9a-b from the four models in weights/ (also saves the plotted data as CSV)
+python scripts/plot_results.py --data-dir /path/to/datasets/DATASET_FULL_BOOST --out-dir figures
+```
+
+---
+
+## Main Results Summary (Synchronized with Tables 4–15)
+
+| Model (Full Preprocessing) | Params (M) | GFLOPs | τ*val | P (%) | R (%) | F1 (%) | Test mAP50 (%) | Test mAP50-95 (%) | 5-Seed mAP50 (%) | Model FPS | E2E FPS | MAE |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| S6: Standard YOLO12n | 2.56 | 6.3 | 0.38 | 82.84 | 83.06 | 82.95 | 89.64 | 42.85 | 89.48 ± 0.52 | 75.36 | 54.88 | 1.85 |
+| S12: + SPD-Conv | – | – | 0.46 | 92.50 | 86.54 | 89.42 | 92.05 | 41.80 | 91.96 ± 0.39 | 86.51 | 60.57 | 1.22 |
+| S18: + P2 head | – | – | 0.35 | 90.49 | 94.89 | 92.64 | 91.02 | 42.26 | 91.11 ± 0.36 | 77.58 | 56.05 | 0.99 |
+| **S24: BacilliNet12 (Proposed)** | **3.12** | **10.4** | **0.37** | **90.58** | **91.47** | **91.02** | **94.05** | **43.71** | **93.98 ± 0.23** | **78.74** | **56.66** | **0.80** |
+
+All synchronized CSV tables (`table1_dataset_split.csv` through `table15_comparison_previous_studies.csv`) are stored under `results/`.
+
+---
+
+## Citation & License
+
+Licensed under **GNU AGPL-3.0** (`LICENSE`). See `CITATION.cff` and `.zenodo.json` for Zenodo archival metadata.

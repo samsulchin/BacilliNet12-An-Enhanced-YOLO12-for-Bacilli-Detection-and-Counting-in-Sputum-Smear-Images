@@ -1,0 +1,10 @@
+Parameter,Value
+Base Model,YOLO12 Nano
+Input Size,640 x 640
+Epochs,300
+Batch Size,8
+Patience (early stopping),40 epochs
+Data loader workers,4
+Mosaic,1.0
+MixUp,0.3
+HSV Augmentation,0 (disabled)

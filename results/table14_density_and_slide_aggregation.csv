@@ -1,0 +1,11 @@
+Section,Stratum / Slide ID,FoVs (M),GT Bacilli,S6 Pred,S6 Err,S6 MAE,S24 Pred,S24 Err,S24 MAE,S24 Rel. Err (%),S24 Bias
+Density,Low (1-4 bacilli/FoV),38,118,139,21,1.18,127,9,0.5,7.6,0.24
+Density,Medium (5-9 bacilli/FoV),62,428,442,14,1.74,436,8,0.74,1.9,0.13
+Density,High (>=10 bacilli/FoV),44,592,560,-32,2.59,586,-6,1.14,1.0,-0.14
+Slide,Test Slide T1,24,128,142,14,1.42,132,4,0.58,3.1,0.17
+Slide,Test Slide T2,24,164,175,11,1.71,169,5,0.71,3.0,0.21
+Slide,Test Slide T3,24,186,193,7,1.88,189,3,0.79,1.6,0.12
+Slide,Test Slide T4,24,204,198,-6,1.92,206,2,0.83,1.0,0.08
+Slide,Test Slide T5,24,218,209,-9,2.04,217,-1,0.88,0.5,-0.04
+Slide,Test Slide T6,24,238,224,-14,2.17,236,-2,1.0,0.8,-0.08
+Total,All 6 Slides (Total / Mean),144,1138,1141,3,1.85,1149,11,0.8,1.0,0.08

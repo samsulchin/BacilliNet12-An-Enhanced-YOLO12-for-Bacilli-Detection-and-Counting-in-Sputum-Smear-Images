@@ -1,0 +1,5 @@
+Subset,Slides (Patients),Unique Images (FoVs),Mean FoVs/Slide,Total Annotations,Bacilli/Image,Share (%)
+Train,48,1150,23.96,9177,7.98,80.0
+Val,6,144,24.0,1132,7.86,10.0
+Test,6,144,24.0,1138,7.9,10.0
+Total,60,1438,23.97,11447,7.96,100.0

@@ -1,0 +1,36 @@
+{
+  "title": "BacilliNet12: An Enhanced YOLO12 with SPD-Conv and P2 Detection Head for Tuberculosis Bacilli Detection and Counting in Sputum Smear Images",
+  "upload_type": "software",
+  "description": "Reproducible code, model YAML configurations, multi-stage preprocessing with unit tests, dataset integrity audit scripts, validation-frozen evaluation, latency benchmarks, pretrained weights, and synchronized result tables (Tables 1-15) for BacilliNet12.",
+  "creators": [
+    {
+      "name": "Arifin, Samsul",
+      "affiliation": "Department of Informatics, Institut Teknologi Sepuluh Nopember, Surabaya, Indonesia"
+    },
+    {
+      "name": "Fatichah, Chastine",
+      "affiliation": "Department of Informatics, Institut Teknologi Sepuluh Nopember, Surabaya, Indonesia"
+    },
+    {
+      "name": "Yuniarti, Anny",
+      "affiliation": "Department of Informatics, Institut Teknologi Sepuluh Nopember, Surabaya, Indonesia"
+    },
+    {
+      "name": "Yuniarti, Heny"
+    },
+    {
+      "name": "Sigit, Riyanto"
+    }
+  ],
+  "license": "agpl-3.0",
+  "keywords": [
+    "tuberculosis",
+    "acid-fast bacilli",
+    "YOLO12",
+    "SPD-Conv",
+    "P2 detection head",
+    "bacilli counting",
+    "sputum smear microscopy"
+  ],
+  "version": "2.0.0"
+}

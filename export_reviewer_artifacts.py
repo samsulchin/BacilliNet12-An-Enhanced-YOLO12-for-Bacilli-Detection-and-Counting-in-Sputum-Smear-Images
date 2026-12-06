@@ -10,6 +10,8 @@ Export the image lists and per-image test results that accompany the release.
       Every predicted box (x1, y1, x2, y2, confidence, best IoU, TP flag).
   manifests/test_summary_verification.csv
       Totals per model, to check against Tables 5 and 13.
+  manifests/table14_density_stratified_counting.csv
+      S6 and S24 counting accuracy by bacilli density per FoV (Table 14).
 
 Protocol: NMS IoU 0.70, max_det 300, match IoU 0.50 (same as evaluate_frozen.py).
 
@@ -79,6 +81,31 @@ def export_subset_lists(dataset_dir: Path, hash_dir: Path, out_dir: Path) -> Non
     print(f"  total: {len(all_rows):4d} images, {sum(r['gt_bacilli'] for r in all_rows):5d} bacilli\n")
 
 
+def density_table(per_image: pd.DataFrame, base: str = "S6", proposed: str = "S24") -> pd.DataFrame:
+    """Counting accuracy by ground-truth density per FoV (Table 14)."""
+    strata = [("Low (1-4 bacilli/FoV)", 1, 4), ("Medium (5-9 bacilli/FoV)", 5, 9),
+              ("High (>=10 bacilli/FoV)", 10, None), (f"All {len(per_image)} test FoVs", None, None)]
+    rows = []
+    for name, lo, hi in strata:
+        sel = per_image
+        if lo is not None:
+            sel = sel[sel["gt_count"] >= lo]
+        if hi is not None:
+            sel = sel[sel["gt_count"] <= hi]
+        gt = int(sel["gt_count"].sum())
+        row = {"Stratum": name, "FoVs (M)": len(sel), "GT Bacilli": gt}
+        for sid in (base, proposed):
+            pred = int(sel[f"{sid}_pred"].sum())
+            row[f"{sid} Pred"] = pred
+            row[f"{sid} Err"] = pred - gt
+            row[f"{sid} MAE"] = round(float(sel[f"{sid}_abs_ei"].mean()), 2)
+        err = row[f"{proposed} Err"]
+        row[f"{proposed} Rel. Err (%)"] = round(100 * abs(err) / max(gt, 1), 1)
+        row[f"{proposed} Bias"] = round(err / max(len(sel), 1), 2)
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
 def export_test_results(dataset_dir: Path, weights_dir: Path, out_dir: Path, device: str, auto_val_tau: bool) -> None:
     img_dir, lbl_dir = dataset_dir / "test" / "images", dataset_dir / "test" / "labels"
     test_imgs = list_images(img_dir)
@@ -126,7 +153,13 @@ def export_test_results(dataset_dir: Path, weights_dir: Path, out_dir: Path, dev
         s = summarize(records, tau)
         summary_rows.append({"Model": sid, "tau_val": tau, **{k: v for k, v in s.items() if k != "conf"}})
 
-    pd.DataFrame(list(per_image.values())).to_csv(out_dir / "test_per_image_counts.csv", index=False)
+    per_image_df = pd.DataFrame(list(per_image.values()))
+    per_image_df.to_csv(out_dir / "test_per_image_counts.csv", index=False)
+    if {"S6_pred", "S24_pred"} <= set(per_image_df.columns):
+        table14 = density_table(per_image_df)
+        table14.to_csv(out_dir / "table14_density_stratified_counting.csv", index=False)
+        print("Density-stratified counting (Table 14):")
+        print(table14.to_string(index=False) + "\n")
     pd.DataFrame(box_rows).to_csv(out_dir / "test_per_image_predictions.csv", index=False)
     summary = pd.DataFrame(summary_rows)
     summary.to_csv(out_dir / "test_summary_verification.csv", index=False)

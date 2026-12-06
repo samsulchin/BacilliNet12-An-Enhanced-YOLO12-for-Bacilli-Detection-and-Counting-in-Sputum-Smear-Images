@@ -3,9 +3,10 @@ Model-only and end-to-end latency benchmark (Table 8, Section 4.3).
 
 Measures:
   1. CPU preprocessing time per image (mean +/- SD over 5 passes on the
-     144 test images, after a short warm-up).
+     144 test images, after 10 warm-up iterations).
   2. GPU model-only latency (pre, inference, post, total, FPS) with batch=1,
-     after one warm-up pass.
+     after 10 warm-up iterations. The times are the per-image speeds reported
+     by Ultralytics validation, which synchronizes CUDA around each stage.
   3. End-to-end latency = preprocessing + model total, and E2E FPS = 1000 / E2E ms.
 """
 from __future__ import annotations
@@ -62,10 +63,17 @@ def benchmark_offline_prep(img_dir: Path, prep_key: str | None, passes: int = 5)
     return float(np.mean(per_pass_ms)), float(np.std(per_pass_ms, ddof=1))
 
 
+def test_images(data_yaml: str) -> List[Path]:
+    cfg = yaml.safe_load(Path(data_yaml).read_text(encoding="utf-8"))
+    root = Path(cfg.get("path") or Path(data_yaml).parent)
+    return iter_images(root / cfg["test"])
+
+
 def benchmark_model_only(weights: Path, data: str, imgsz: int, device: str, passes: int = 5) -> Dict[str, float]:
     """Measure GPU model-only latency across repeated passes (batch size = 1)."""
     model = YOLO(str(weights))
-    model.val(data=data, split="test", batch=1, imgsz=imgsz, device=device, verbose=False)  # warm-up
+    for p in test_images(data)[:10]:  # warm-up
+        model.predict(str(p), imgsz=imgsz, device=device, verbose=False)
 
     pre_l, inf_l, post_l, tot_l = [], [], [], []
     for _ in range(passes):

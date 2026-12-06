@@ -1,6 +1,8 @@
 """
-Figures 8 and 9 of the paper, computed from the trained models on the test split.
+Figures 7, 8 and 9 of the paper. Figures 8 and 9 are computed from the trained
+models on the test split; Fig. 7 is plotted from results/table6_mAP50_contribution.csv.
 
+  Fig. 7      Seed-0 mAP50 on raw and fully preprocessed data per architecture.
   Fig. 8a/8b  Precision-recall curves (Ultralytics validation, NMS IoU 0.70,
               max_det 300) with each model's operating point at tau*_val.
   Fig. 9a     Bland-Altman plot of per-image bacilli counts for S24 at tau*_val.
@@ -120,7 +122,8 @@ def plot_pr(results: List[Dict[str, object]], styles: List[tuple], save_path: Pa
         s = r["summary"]
         lw = 2.1 if r["label"].startswith("S24") else 1.6
         if zoom:
-            legend = f"{r['label']} ($\\tau^*_{{val}}={r['tau']:.2f}$)"
+            p90 = float(np.interp(0.90, r["recall"], r["precision"])) * 100
+            legend = f"{r['label']} ($\\tau^*_{{val}}$ = {r['tau']:.2f}, P@90 = {p90:.2f}%)"
         else:
             legend = f"{r['label']} (AP50 = {r['ap50']:.2f}%)"
         ax.plot(r["recall"] * 100, r["precision"] * 100, color=color, linestyle=ls, linewidth=lw, label=legend)
@@ -133,11 +136,6 @@ def plot_pr(results: List[Dict[str, object]], styles: List[tuple], save_path: Pa
     if zoom:
         ax.set_xlim(75, 100)
         ax.set_ylim(65, 101)
-        for r, (_, _, color, *_), dx in ((results[3], styles[3], -12.0), (results[2], styles[2], 1.0)):
-            p90 = float(np.interp(0.90, r["recall"], r["precision"])) * 100
-            ax.annotate(f"{r['label'].split(':')[0]} @ R=90%: {p90:.2f}%", xy=(90.0, p90),
-                        xytext=(90.0 + dx, min(p90 + 5.0, 99.0)), fontsize=8.5, color=color,
-                        arrowprops=dict(arrowstyle="->", color=color, lw=0.9, shrinkB=3))
         ax.set_title("High-Recall Precision-Recall Comparison (R ≥ 75%)")
     else:
         ax.set_xlim(0, 100)
@@ -151,7 +149,32 @@ def plot_pr(results: List[Dict[str, object]], styles: List[tuple], save_path: Pa
     ax.set_xlabel("Recall (%)")
     ax.set_ylabel("Precision (%)")
     ax.grid(True, **GRID)
-    ax.legend(loc="lower left", **LEGEND)
+    ax.legend(loc="lower left", fontsize=7.8 if zoom else 8.8, **LEGEND)
+    fig.tight_layout()
+    fig.savefig(save_path, dpi=300, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+
+
+def plot_map50_contribution(table6: Path, save_path: Path) -> None:
+    """Fig. 7: seed-0 mAP50 on raw and fully preprocessed data, from results/table6."""
+    df = pd.read_csv(table6)
+    x = np.arange(len(df))
+    w = 0.38
+    fig, ax = plt.subplots(figsize=(6.0, 4.0))
+    bars_raw = ax.bar(x - w / 2, df["Raw (Seed 0)"], width=w, color="#8C8C8C", label="Raw images")
+    bars_full = ax.bar(x + w / 2, df["Full (Seed 0)"], width=w, color=BLUE_MED, label="Full multi-stage preprocessing")
+    for bars in (bars_raw, bars_full):
+        for bar in bars:
+            ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height() + 0.15, f"{bar.get_height():.2f}%",
+                    ha="center", va="bottom", fontsize=8)
+    ax.set_xticks(x)
+    ax.set_xticklabels(["YOLO12n", "+ P2 head", "+ SPD-Conv", "BacilliNet12\n(SPD-Conv + P2)"])
+    low = float(df[["Raw (Seed 0)", "Full (Seed 0)"]].min().min())
+    ax.set_ylim(np.floor(low) - 4, 96)
+    ax.set_ylabel("mAP50 (%)")
+    ax.set_title("mAP50 by Architectural Modification")
+    ax.grid(True, axis="y", **GRID)
+    ax.legend(loc="upper left", **LEGEND)
     fig.tight_layout()
     fig.savefig(save_path, dpi=300, bbox_inches="tight", facecolor="white")
     plt.close(fig)
@@ -255,6 +278,7 @@ def main() -> None:
     args = parse_args()
     data_yaml = args.data_yaml or args.data_dir / "data_preprocessed.yaml"
     args.out_dir.mkdir(parents=True, exist_ok=True)
+    plot_map50_contribution(ROOT / "results/table6_mAP50_contribution.csv", args.out_dir / "Fig7_mAP50_Contribution.png")
 
     taus = args.tau or [None] * len(MODELS)
     results = [

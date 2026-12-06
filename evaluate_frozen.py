@@ -5,9 +5,12 @@ evaluation (Tables 4, 5 and 13).
 Protocol:
   - Fixed NMS IoU = 0.70, max_det = 300, match IoU >= 0.50.
   - The confidence threshold tau*_val is selected on the validation split only
-    (maximizing F1) and frozen before the test set is evaluated.
+    (maximizing F1 over 0.15-0.70 in steps of 0.01) and frozen before the test
+    set is evaluated.
   - Reports TP, FP, FN, sum(e_i) = FP - FN, MAE, median |e_i| (IQR), RMSE,
-    max |e_i| and the exact-count rate.
+    max |e_i| and the exact-count rate at tau*_val and at tau = 0.25, 0.40, 0.50.
+  - Reports the Table 4 row: tau*_val, validation mAP50, P/R/F1 at tau*_val,
+    and test mAP50 / mAP50-95.
 
 The file also contains the helpers used for the FoV-level paired bootstrap (144 test FoVs)
 CIs and the Holm-Bonferroni adjustment.
@@ -48,26 +51,33 @@ def box_iou_matrix(boxes1: np.ndarray, boxes2: np.ndarray) -> np.ndarray:
     return inter / np.maximum(area1[:, None] + area2[None, :] - inter, 1e-9)
 
 
-def match_flags(pred_xyxy: np.ndarray, pred_conf: np.ndarray, gt_xyxy: np.ndarray,
-                iou_thresh: float = 0.50) -> Tuple[np.ndarray, np.ndarray]:
+def greedy_match(pred_xyxy: np.ndarray, pred_conf: np.ndarray, gt_xyxy: np.ndarray,
+                 iou_thresh: float = 0.50) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Greedy one-to-one matching in descending confidence order.
 
-    Returns, in the original prediction order, whether each prediction is a TP
-    and the IoU with its best ground-truth box.
+    Returns, in the original order, whether each prediction is a TP, the IoU of
+    each prediction with its best ground-truth box, and whether each
+    ground-truth box was matched.
     """
     is_tp = np.zeros(len(pred_xyxy), dtype=bool)
     best_iou = np.zeros(len(pred_xyxy), dtype=np.float32)
+    gt_hit = np.zeros(len(gt_xyxy), dtype=bool)
     if len(pred_xyxy) == 0 or len(gt_xyxy) == 0:
-        return is_tp, best_iou
+        return is_tp, best_iou, gt_hit
     iou = box_iou_matrix(pred_xyxy, gt_xyxy)
-    matched_gt = set()
     for i in np.argsort(-pred_conf):
         best_j = int(np.argmax(iou[i]))
         best_iou[i] = iou[i, best_j]
-        if iou[i, best_j] >= iou_thresh and best_j not in matched_gt:
-            matched_gt.add(best_j)
+        if iou[i, best_j] >= iou_thresh and not gt_hit[best_j]:
+            gt_hit[best_j] = True
             is_tp[i] = True
-    return is_tp, best_iou
+    return is_tp, best_iou, gt_hit
+
+
+def match_flags(pred_xyxy: np.ndarray, pred_conf: np.ndarray, gt_xyxy: np.ndarray,
+                iou_thresh: float = 0.50) -> Tuple[np.ndarray, np.ndarray]:
+    """TP flag and best IoU per prediction (see greedy_match)."""
+    return greedy_match(pred_xyxy, pred_conf, gt_xyxy, iou_thresh)[:2]
 
 
 def match_detections(pred_xyxy: np.ndarray, pred_conf: np.ndarray, gt_xyxy: np.ndarray, iou_thresh: float = 0.50) -> Tuple[int, int, int]:
@@ -166,10 +176,19 @@ def select_tau_val(model: YOLO, data_dir: Path, device: str = "0") -> Tuple[floa
     return best_tau, best_f1
 
 
+def find_data_yaml(data_dir: Path) -> Path | None:
+    for name in ("data_preprocessed.yaml", "data.yaml"):
+        if (data_dir / name).exists():
+            return data_dir / name
+    return None
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description="Validation-frozen evaluation protocol for BacilliNet12.")
     p.add_argument("--weights", required=True, type=Path)
     p.add_argument("--data-dir", required=True, type=Path, help="Dataset root containing val/ and test/ folders.")
+    p.add_argument("--data-yaml", type=Path,
+                   help="Dataset YAML for the mAP columns (default: data_preprocessed.yaml or data.yaml in --data-dir).")
     p.add_argument("--device", default="0")
     args = p.parse_args()
 
@@ -179,14 +198,32 @@ def main() -> None:
     best_tau, best_f1 = select_tau_val(model, args.data_dir, args.device)
     print(f"Selected tau*_val = {best_tau:.2f} (Val F1 = {best_f1:.2f}%)")
 
-    # Evaluate the test split at the prespecified and the frozen thresholds
+    # Table 5: test split at the prespecified and the frozen thresholds
     rows = []
     for tau in sorted({0.25, best_tau, 0.40, 0.50}):
         res = evaluate_split(model, args.data_dir / "test/images", args.data_dir / "test/labels", conf=tau, device=args.device)
         res["Rule"] = "Val-frozen" if abs(tau - best_tau) < 1e-6 else "Prespecified"
         rows.append(res)
     df = pd.DataFrame(rows)
+    print("\nThreshold sensitivity on the test split (Table 5; frozen row also gives Table 13):")
     print(df.to_string(index=False))
+
+    # Table 4 row: validation mAP50 for model selection, test mAP from Ultralytics validation
+    data_yaml = args.data_yaml or find_data_yaml(args.data_dir)
+    if data_yaml is None:
+        print("\nNo dataset YAML found; skipping the mAP columns of Table 4.")
+        return
+    val_kw = dict(data=str(data_yaml), iou=0.70, max_det=300, device=args.device, plots=False, verbose=False)
+    val_map = model.val(split="val", **val_kw).box
+    test_map = model.val(split="test", **val_kw).box
+    frozen = df[df["Rule"] == "Val-frozen"].iloc[0]
+    table4 = pd.DataFrame([{
+        "tau*_val": best_tau, "Val mAP50 (%)": round(val_map.map50 * 100, 2),
+        "P (%)": frozen["P"], "R (%)": frozen["R"], "F1 (%)": frozen["F1"],
+        "Test mAP50 (%)": round(test_map.map50 * 100, 2), "Test mAP50-95 (%)": round(test_map.map * 100, 2),
+    }])
+    print("\nTable 4 row (P, R and F1 from the discrete TP/FP/FN at tau*_val):")
+    print(table4.to_string(index=False))
 
 
 if __name__ == "__main__":

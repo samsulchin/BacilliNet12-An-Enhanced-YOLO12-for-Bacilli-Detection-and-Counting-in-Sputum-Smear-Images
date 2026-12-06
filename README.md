@@ -1,6 +1,6 @@
 # BacilliNet12: An Enhanced YOLO12 with SPD-Conv and P2 Detection Head for Tuberculosis Bacilli Detection and Counting in Sputum Smear Images
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24783096.svg)](https://doi.org/10.5281/zenodo.24783096)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24783095.svg)](https://doi.org/10.5281/zenodo.24783095)
 
 Official reproducible repository for **BacilliNet12**, a lightweight framework for detecting and counting *Mycobacterium tuberculosis* acid-fast bacilli (AFB) in Ziehl–Neelsen (ZN) sputum-smear microscopy images.
 

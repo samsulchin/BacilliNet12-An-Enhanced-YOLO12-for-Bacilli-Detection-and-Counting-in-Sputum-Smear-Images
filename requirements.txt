@@ -2,9 +2,11 @@
 # Reference environment (Section 3.5):
 #   Windows, NVIDIA RTX 5090 (32 GB), PyTorch 2.12.0 (CUDA 12.6), Ultralytics 8.4.157
 
+# Ultralytics is pinned: spdconv_register.py patches its parse_model, and the
+# released weights were saved with this version.
 torch>=2.7.0
 torchvision>=0.22.0
-ultralytics>=8.3.78
+ultralytics==8.4.157
 opencv-python>=4.8.0
 numpy>=1.24.0
 pillow>=10.0.0

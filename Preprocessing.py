@@ -111,12 +111,10 @@ def preprocess_bacilli_image(
 
     return current_img
 
-
 def iter_images(folder: Path) -> List[Path]:
     if not folder.exists():
         return []
     return sorted(p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTS)
-
 
 def create_data_yaml(output_dir: Path) -> None:
     yaml_text = (

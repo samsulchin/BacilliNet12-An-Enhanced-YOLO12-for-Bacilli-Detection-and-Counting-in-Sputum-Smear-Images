@@ -2,8 +2,8 @@
 Multi-seed stability test (Tables 9 and 10).
 
 Protocols:
-  --protocol unified  : the Table 2 hyperparameters (300 epochs, mosaic 1.0,
-                        mixup 0.3, HSV off) for every seed and architecture (Table 10).
+  --protocol unified  : the training configuration of Training.py (Table 2 and
+                        Section 3.5) for every seed and architecture (Table 10).
   --protocol original : the settings of the original seed runs in Table 9
                         (150 epochs, Ultralytics default augmentation, i.e.
                         MixUp off and HSV on).
@@ -28,18 +28,19 @@ from ultralytics import YOLO
 
 from evaluate_frozen import evaluate_split, select_tau_val
 from spdconv_register import register_spdconv
+from Training import TRAIN_ARGS
 
 register_spdconv()
 
-UNIFIED_TRAIN_ARGS = dict(
-    epochs=300, patience=40, imgsz=640, batch=8, workers=4,
-    mosaic=1.0, mixup=0.3, hsv_h=0.0, hsv_s=0.0, hsv_v=0.0,
-    deterministic=True, pretrained=False,
-)
+# Table 10: exactly the configuration of the 24 scenarios (Table 2, Section 3.5).
+UNIFIED_TRAIN_ARGS = dict(TRAIN_ARGS)
 
+# Table 9, seeds 42-1024 (Section 4.4): 150 epochs, Ultralytics default
+# augmentation (MixUp off, HSV on) and automatic optimizer selection.
 ORIGINAL_TRAIN_ARGS = dict(
-    epochs=150, patience=40, imgsz=640, batch=8, workers=4,
-    deterministic=True, pretrained=False,
+    imgsz=640, epochs=150, batch=8, patience=40, workers=4,
+    mosaic=1.0, mixup=0.0, hsv_h=0.015, hsv_s=0.7, hsv_v=0.4,
+    optimizer="auto", deterministic=True, pretrained=False,
 )
 
 COLUMNS = ["P (%)", "R (%)", "F1 (%)", "mAP50 (%)", "mAP50-95 (%)", "MAE"]

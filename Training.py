@@ -36,21 +36,49 @@ import argparse
 from pathlib import Path
 from typing import Dict, List, Tuple
 
-# Training hyperparameters (Table 2), identical for all scenarios.
-# Settings not listed here (optimizer, learning rate, warm-up, AMP, etc.)
-# use the Ultralytics defaults, see Section 3.5.
+# Training configuration, identical for all scenarios (Table 2 and Section 3.5).
+# The seed is passed separately (seed 0 for the main results).
 TRAIN_ARGS = dict(
-    epochs=300,
-    patience=40,        # early stopping
+    # Table 2
     imgsz=640,
+    epochs=300,
     batch=8,
+    patience=40,          # early stopping on the validation fitness
+    workers=4,
     mosaic=1.0,
     mixup=0.3,
-    hsv_h=0.0,          # HSV augmentation disabled so that the bacilli colors
-    hsv_s=0.0,          # enhanced by preprocessing are not randomly altered
+    hsv_h=0.0,            # HSV augmentation disabled so that the bacilli colors
+    hsv_s=0.0,            # enhanced by preprocessing are not randomly altered
     hsv_v=0.0,
-    workers=4,
+    # Section 3.5: optimizer and learning-rate schedule. optimizer=auto selected
+    # exactly this (AdamW, lr0 = 0.002, beta1 = 0.9) in the original runs; it is
+    # written out so the choice does not depend on the number of iterations.
+    optimizer="AdamW",
+    lr0=0.002,
+    lrf=0.01,             # linear decay to 1% of lr0
+    cos_lr=False,
+    momentum=0.9,         # AdamW beta1 (beta2 = 0.999)
+    weight_decay=0.0005,  # applied to convolution weights only
+    warmup_epochs=3.0,
+    warmup_momentum=0.8,
+    warmup_bias_lr=0.0,
+    # Section 3.5: loss gains (CIoU box, BCE class, distribution focal loss)
+    box=7.5,
+    cls=0.5,
+    dfl=1.5,
+    # Section 3.5: remaining augmentation
+    translate=0.1,
+    scale=0.5,
+    fliplr=0.5,
+    degrees=0.0,
+    shear=0.0,
+    perspective=0.0,
+    flipud=0.0,
+    close_mosaic=10,      # mosaic off for the last 10 epochs
+    # Section 3.5: training mode
+    amp=True,
     deterministic=True,
+    pretrained=False,     # random initialization, no pretrained YOLO12 weights
 )
 
 # Architectures and input variants.

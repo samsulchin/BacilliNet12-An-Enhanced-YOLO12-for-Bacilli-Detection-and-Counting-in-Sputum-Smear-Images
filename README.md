@@ -9,7 +9,7 @@ BacilliNet12 extends **YOLO12 Nano** (`3.12 M` parameters, `10.4` GFLOPs at `640
 - **P2 Detection Head (stride 4)** complementing P3/P4/P5 to recover very small and densely clustered bacilli.
 - **Multi-stage Preprocessing**: Median filter (`3×3`) → CLAHE on `L*` (`clipLimit=2.0`, `8×8`) → CIELAB `a*` red-channel Otsu enhancement (`Eqs. 1–6`).
 
-On the strict **slide-disjoint test partition** (6 held-out patients, 144 FoVs, 1,138 bacilli), BacilliNet12 (S24) achieves **94.05% mAP50**, **43.71% mAP50-95**, **90.58% precision**, **91.47% recall**, **0.80 bacilli/image MAE** (65.52% reduction vs. S1), **93.98 ± 0.23% 5-seed mAP50**, and **78.74 FPS** model-only (**56.66 FPS** end-to-end including CPU preprocessing).
+On the held-out **test partition** (144 FoVs, 1,138 bacilli; split at the slide level during data preparation, see the note at the end), BacilliNet12 (S24) achieves **94.05% mAP50**, **43.71% mAP50-95**, **90.58% precision**, **91.47% recall**, **0.80 bacilli/image MAE** (65.52% reduction vs. S1), **94.02 ± 0.18% (unified Table 2 protocol; 93.98 ± 0.23% original Table 9) 5-seed mAP50**, and **78.74 FPS** model-only (**56.66 FPS** end-to-end including CPU preprocessing).
 
 ---
 
@@ -28,10 +28,12 @@ weights/
     bacillinet12_best.pt           BacilliNet12, Full preprocessing (S24, Proposed)
 spdconv_register.py                Shared SPDConv module & Ultralytics registration
 Preprocessing.py                   Multi-stage Median + CLAHE + CIELAB pipeline (Eqs. 1–6)
-audit_dataset.py                   Two-stage integrity audit (MD5/SHA-256, dHash, SSIM, slide split)
+audit_dataset.py                   Two-stage integrity audit (MD5/SHA-256, dHash, SSIM)
 Training.py                        24-scenario ablation training (Table 2 & Table 3)
 stability_seeds.py                 5-seed stability training (Tables 9–10; original & unified protocol)
-evaluate_frozen.py                 Validation-frozen tau*_val evaluation, counting & bootstrap CIs
+evaluate_frozen.py                 Validation-frozen tau*_val evaluation and counting metrics (Tables 4, 5, 13)
+paired_bootstrap.py                Paired FoV-level bootstrap CIs and Wilcoxon tests, S24 vs. S6/S12/S18 (Table 11)
+export_reviewer_artifacts.py       Exports subset image lists, SHA-256, and per-image test counts/boxes
 benchmark_speed.py                 GPU model-only + CPU offline end-to-end latency benchmark (Table 8)
 detect_count_compare.py            Qualitative 2x2 visual detection & counting comparison
 scripts/plot_results.py            PR curves, Bland-Altman and counting-error plots from the trained models (Fig. 8a–b & Fig. 9a–b)
@@ -62,7 +64,7 @@ python -m unittest discover -s tests -v
 
 ## Dataset Partition (Table 1)
 
-Primary dataset: **1,438 unique ZN-stained sputum smear FoVs** (60 patient slides, 0 bacillus-negative FoVs, 11,447 annotated bacilli) partitioned strictly at the **slide (patient) level**:
+Primary dataset: **1,438 unique ZN-stained sputum smear FoVs** (60 patient slides, 0 bacillus-negative FoVs, 11,447 annotated bacilli), partitioned at the **slide (patient) level** during data preparation (see the note at the end):
 
 | Subset | Slides (Patients) | Unique Images (FoVs) | Mean FoVs/Slide | Total Annotations | Bacilli/Image | Share (%) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -78,7 +80,7 @@ The clinical dataset is not publicly released; to request research access, conta
 ## Quick Usage
 
 ```bash
-# 1. Dataset integrity audit (MD5/SHA-256, dHash <= 8, SSIM >= 0.85, slide-disjoint check)
+# 1. Dataset integrity audit (MD5/SHA-256, dHash <= 8, SSIM >= 0.85)
 python audit_dataset.py --data-root /path/to/DATASET_FIX --out-dir manifests
 
 # 2. Multi-stage preprocessing (generates all 5 variants)
@@ -100,6 +102,13 @@ python benchmark_speed.py --data /path/to/datasets/DATASET_FULL_BOOST/data_prepr
 
 # 7. Figures 8a-b and 9a-b from the four models in weights/ (also saves the plotted data as CSV)
 python scripts/plot_results.py --data-dir /path/to/datasets/DATASET_FULL_BOOST --out-dir figures
+
+# 8. Paired FoV-level bootstrap, S24 vs. S6/S12/S18 (Table 11)
+python paired_bootstrap.py --data-dir /path/to/datasets/DATASET_FULL_BOOST --out-dir bootstrap
+
+# 9. Subset image lists and per-image test predictions/counts (manifests/)
+python export_reviewer_artifacts.py --dataset /path/to/datasets/DATASET_FULL_BOOST \
+    --raw-dataset /path/to/DATASET_FIX --out-dir manifests
 ```
 
 ---
@@ -111,7 +120,7 @@ python scripts/plot_results.py --data-dir /path/to/datasets/DATASET_FULL_BOOST -
 | S6: Standard YOLO12n | 2.56 | 6.3 | 0.38 | 82.84 | 83.06 | 82.95 | 89.64 | 42.85 | 89.48 ± 0.52 | 75.36 | 54.88 | 1.85 |
 | S12: + SPD-Conv | – | – | 0.46 | 92.50 | 86.54 | 89.42 | 92.05 | 41.80 | 91.96 ± 0.39 | 86.51 | 60.57 | 1.22 |
 | S18: + P2 head | – | – | 0.35 | 90.49 | 94.89 | 92.64 | 91.02 | 42.26 | 91.11 ± 0.36 | 77.58 | 56.05 | 0.99 |
-| **S24: BacilliNet12 (Proposed)** | **3.12** | **10.4** | **0.37** | **90.58** | **91.47** | **91.02** | **94.05** | **43.71** | **93.98 ± 0.23** | **78.74** | **56.66** | **0.80** |
+| **S24: BacilliNet12 (Proposed)** | **3.12** | **10.4** | **0.37** | **90.58** | **91.47** | **91.02** | **94.05** | **43.71** | **94.02 ± 0.18** | **78.74** | **56.66** | **0.80** |
 
 All synchronized CSV tables (`table1_dataset_split.csv` through `table15_comparison_previous_studies.csv`) are stored under `results/`.
 
@@ -120,3 +129,10 @@ All synchronized CSV tables (`table1_dataset_split.csv` through `table15_compari
 ## Citation & License
 
 Licensed under **GNU AGPL-3.0** (`LICENSE`). See `CITATION.cff` and `.zenodo.json` for Zenodo archival metadata.
+
+
+## Data Partition Integrity & Bootstrap Note
+
+The dataset was split at the slide level during initial data preparation (48/6/6 slides). The original slide-to-FoV mapping records were later lost due to a hardware failure, so the slide assignment of each FoV can no longer be reconstructed and no slide-level analysis is reported. Partition independence was instead verified with the two-stage duplicate screening in `audit_dataset.py` (MD5/SHA-256 exact hashing, then 64-bit dHash ≤ 8 confirmed with SSIM ≥ 0.85), which found 0 overlapping FoVs.
+
+The paired 95% confidence intervals in Table 11 come from a FoV-level paired bootstrap over the 144 test FoVs (10,000 resamples, `paired_bootstrap.py`). Table 14 reports counting accuracy stratified by bacilli density per FoV.

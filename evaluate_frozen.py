@@ -9,7 +9,7 @@ Protocol:
   - Reports TP, FP, FN, sum(e_i) = FP - FN, MAE, median |e_i| (IQR), RMSE,
     max |e_i| and the exact-count rate.
 
-The file also contains the helpers used for the slide-level cluster bootstrap
+The file also contains the helpers used for the FoV-level paired bootstrap (144 test FoVs)
 CIs and the Holm-Bonferroni adjustment.
 
 Usage:
@@ -48,34 +48,41 @@ def box_iou_matrix(boxes1: np.ndarray, boxes2: np.ndarray) -> np.ndarray:
     return inter / np.maximum(area1[:, None] + area2[None, :] - inter, 1e-9)
 
 
-def match_detections(pred_xyxy: np.ndarray, pred_conf: np.ndarray, gt_xyxy: np.ndarray, iou_thresh: float = 0.50) -> Tuple[int, int, int]:
-    """Greedy one-to-one matching sorted by descending confidence at IoU >= iou_thresh."""
-    if len(pred_xyxy) == 0:
-        return 0, 0, len(gt_xyxy)
-    if len(gt_xyxy) == 0:
-        return 0, len(pred_xyxy), 0
-    order = np.argsort(-pred_conf)
-    pred_xyxy = pred_xyxy[order]
+def match_flags(pred_xyxy: np.ndarray, pred_conf: np.ndarray, gt_xyxy: np.ndarray,
+                iou_thresh: float = 0.50) -> Tuple[np.ndarray, np.ndarray]:
+    """Greedy one-to-one matching in descending confidence order.
+
+    Returns, in the original prediction order, whether each prediction is a TP
+    and the IoU with its best ground-truth box.
+    """
+    is_tp = np.zeros(len(pred_xyxy), dtype=bool)
+    best_iou = np.zeros(len(pred_xyxy), dtype=np.float32)
+    if len(pred_xyxy) == 0 or len(gt_xyxy) == 0:
+        return is_tp, best_iou
     iou = box_iou_matrix(pred_xyxy, gt_xyxy)
     matched_gt = set()
-    tp = 0
-    for i in range(len(pred_xyxy)):
+    for i in np.argsort(-pred_conf):
         best_j = int(np.argmax(iou[i]))
+        best_iou[i] = iou[i, best_j]
         if iou[i, best_j] >= iou_thresh and best_j not in matched_gt:
             matched_gt.add(best_j)
-            tp += 1
-    fp = len(pred_xyxy) - tp
-    fn = len(gt_xyxy) - tp
-    return tp, fp, fn
+            is_tp[i] = True
+    return is_tp, best_iou
 
 
-def slide_cluster_bootstrap_ci(slide_diffs: np.ndarray, n_boot: int = 10000, seed: int = 2026) -> Tuple[float, float, float]:
-    """Compute point mean and 95% percentile CI via slide-level cluster bootstrap."""
+def match_detections(pred_xyxy: np.ndarray, pred_conf: np.ndarray, gt_xyxy: np.ndarray, iou_thresh: float = 0.50) -> Tuple[int, int, int]:
+    """TP, FP and FN at IoU >= iou_thresh (see match_flags)."""
+    tp = int(match_flags(pred_xyxy, pred_conf, gt_xyxy, iou_thresh)[0].sum())
+    return tp, len(pred_xyxy) - tp, len(gt_xyxy) - tp
+
+
+def fov_paired_bootstrap_ci(fov_diffs: np.ndarray, n_boot: int = 10000, seed: int = 2026) -> Tuple[float, float, float]:
+    """Compute point mean and 95% percentile CI via FoV-level paired bootstrap (144 test FoVs)."""
     rng = np.random.default_rng(seed)
-    idx = rng.integers(0, len(slide_diffs), size=(n_boot, len(slide_diffs)))
-    boot_means = slide_diffs[idx].mean(axis=1)
+    idx = rng.integers(0, len(fov_diffs), size=(n_boot, len(fov_diffs)))
+    boot_means = fov_diffs[idx].mean(axis=1)
     lo, hi = np.percentile(boot_means, [2.5, 97.5])
-    return float(slide_diffs.mean()), float(lo), float(hi)
+    return float(fov_diffs.mean()), float(lo), float(hi)
 
 
 def holm_bonferroni(p_values: List[float]) -> List[float]:

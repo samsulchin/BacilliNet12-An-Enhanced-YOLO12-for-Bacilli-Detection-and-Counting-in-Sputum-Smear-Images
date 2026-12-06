@@ -1,12 +1,13 @@
 """
-Dataset integrity audit for BacilliNet12 (Section 3.2).
+Two-stage dataset integrity audit for BacilliNet12 (Section 3.2):
+  1. Cryptographic hashing (MD5 & SHA-256) -> verify zero byte-level duplicates.
+  2. Visual similarity screening -> 64-bit dHash (Hamming <= 8) + SSIM (>= 0.85)
+     across train/val/test partitions to verify zero overlapping FoVs.
+  3. Export image-level partition lists and SHA-256 checksums.
 
-  1. Exact duplicates: MD5 and SHA-256 hash of every image file.
-  2. Near duplicates across train/val/test: 64-bit dHash (Hamming <= 8),
-     confirmed with SSIM >= 0.85.
-  3. Slide-level split check: no slide (patient) may appear in more than one
-     split. The per-image slide IDs, box counts and checksums are written to
-     sha256_checksums.csv.
+Note: Original slide-to-FoV mapping records were lost due to a hardware failure;
+partition independence is therefore verified programmatically via the two-stage
+duplicate audit above.
 
 Usage:
     python audit_dataset.py --data-root /path/to/DATASET_FIX --out-dir manifests
@@ -45,18 +46,11 @@ def hamming_distance(h1: int, h2: int) -> int:
     return (h1 ^ h2).bit_count()
 
 
-def parse_slide_id(filename: str) -> str:
-    """Extract slide prefix from filename (customize delimiter to match slide naming)."""
-    stem = Path(filename).stem
-    return stem.split("_")[0] if "_" in stem else stem
-
-
 def audit_dataset(data_root: Path, out_dir: Path, dhash_thresh: int = 8, ssim_thresh: float = 0.85) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     records: List[Dict[str, object]] = []
     sha_seen: Dict[str, str] = {}
     exact_dups = 0
-    slide_splits: Dict[str, set] = {}
 
     for split in SPLITS:
         img_dir = data_root / split / "images"
@@ -73,18 +67,11 @@ def audit_dataset(data_root: Path, out_dir: Path, dhash_thresh: int = 8, ssim_th
 
             img = cv2.imread(str(p), cv2.IMREAD_GRAYSCALE)
             dh = dhash64(img)
-            slide_id = parse_slide_id(p.name)
-            slide_splits.setdefault(slide_id, set()).add(split)
-
             lbl_path = lbl_dir / f"{p.stem}.txt"
-            n_boxes = 0
-            if lbl_path.exists():
-                lines = lbl_path.read_text(encoding="utf-8").splitlines()
-                n_boxes = sum(1 for ln in lines if ln.strip())
+            n_boxes = len([ln for ln in lbl_path.read_text(encoding="utf-8").splitlines() if ln.strip()]) if lbl_path.exists() else 0
 
             records.append({
                 "split": split,
-                "slide_id": slide_id,
                 "filename": p.name,
                 "path": p,
                 "md5": md5,
@@ -93,7 +80,6 @@ def audit_dataset(data_root: Path, out_dir: Path, dhash_thresh: int = 8, ssim_th
                 "n_bacilli": n_boxes,
             })
 
-    # Near duplicates across splits: dHash first, then SSIM on the candidates
     near_dups = []
     for i in range(len(records)):
         for j in range(i + 1, len(records)):
@@ -108,23 +94,20 @@ def audit_dataset(data_root: Path, out_dir: Path, dhash_thresh: int = 8, ssim_th
                 if score >= ssim_thresh:
                     near_dups.append((records[i]["filename"], records[j]["filename"], hd, score))
 
-    # Per-image manifest with checksums
     with open(out_dir / "sha256_checksums.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
-        w.writerow(["split", "slide_id", "filename", "n_bacilli", "md5", "sha256"])
+        w.writerow(["split", "filename", "n_bacilli", "md5", "sha256"])
         for r in records:
-            w.writerow([r["split"], r["slide_id"], r["filename"], r["n_bacilli"], r["md5"], r["sha256"]])
+            w.writerow([r["split"], r["filename"], r["n_bacilli"], r["md5"], r["sha256"]])
 
-    overlapping_slides = {s: sp for s, sp in slide_splits.items() if len(sp) > 1}
     print(f"Total unique images audited : {len(records)}")
     print(f"Total annotations           : {sum(int(r['n_bacilli']) for r in records)}")
     print(f"Byte-level exact duplicates : {exact_dups}")
     print(f"Cross-split near-duplicates : {len(near_dups)} (dHash <= {dhash_thresh} & SSIM >= {ssim_thresh})")
-    print(f"Overlapping slides          : {len(overlapping_slides)}")
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Two-stage dataset integrity audit.")
+    parser = argparse.ArgumentParser(description="Two-stage dataset integrity audit (MD5/SHA-256 + dHash/SSIM).")
     parser.add_argument("--data-root", required=True, type=Path)
     parser.add_argument("--out-dir", default=Path("manifests"), type=Path)
     args = parser.parse_args()

@@ -18,7 +18,7 @@ authors:
     given-names: Riyanto
 repository-code: "https://github.com/samsulchin/BacilliNet12-An-Enhanced-YOLO12-for-Bacilli-Detection-and-Counting-in-Sputum-Smear-Images"
 license: AGPL-3.0
-version: 2.1.0
+version: 2.1.1
 doi: 10.5281/zenodo.24783095
 date-released: 2026-12-15
 keywords:

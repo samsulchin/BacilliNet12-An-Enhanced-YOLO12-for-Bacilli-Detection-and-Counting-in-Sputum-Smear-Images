@@ -1,6 +1,7 @@
 # BacilliNet12: An Enhanced YOLO12 with SPD-Conv and P2 Detection Head for Tuberculosis Bacilli Detection and Counting in Sputum Smear Images
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24783095.svg)](https://doi.org/10.5281/zenodo.24783095)
+<!-- Update badge and link below after publishing immutable release v2.1.0 on Zenodo -->
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.REPLACE_WITH_VERIFIED_DOI.svg)](https://doi.org/10.5281/zenodo.REPLACE_WITH_VERIFIED_DOI)
 
 Official reproducible repository for **BacilliNet12**, a lightweight framework for detecting and counting *Mycobacterium tuberculosis* acid-fast bacilli (AFB) in Ziehl–Neelsen (ZN) sputum-smear microscopy images.
 
@@ -9,7 +10,7 @@ BacilliNet12 extends **YOLO12 Nano** (`3.12 M` parameters, `10.4` GFLOPs at `640
 - **P2 Detection Head (stride 4)** complementing P3/P4/P5 to recover very small and densely clustered bacilli.
 - **Multi-stage Preprocessing**: Median filter (`3×3`) → CLAHE on `L*` (`clipLimit=2.0`, `8×8`) → CIELAB `a*` red-channel Otsu enhancement (`Eqs. 1–6`).
 
-On the held-out **test partition** (144 FoVs, 1,138 bacilli; split at the slide level during data preparation, see the note at the end), BacilliNet12 (S24) achieves **94.05% mAP50**, **43.71% mAP50-95**, **90.58% precision**, **91.47% recall**, **0.80 bacilli/image MAE** (65.52% reduction vs. S1), **94.02 ± 0.18% (unified Table 2 protocol; 93.98 ± 0.23% original Table 9) 5-seed mAP50**, and **78.74 FPS** model-only (**56.66 FPS** end-to-end including CPU preprocessing).
+On the held-out **test partition** (144 FoVs, 1,138 bacilli; `1,150/144/144` fixed split, see the Partition & Limitations Note below), BacilliNet12 (S24) achieves **94.05% mAP50**, **43.71% mAP50-95**, **90.58% precision**, **91.47% recall**, **0.80 bacilli/image MAE** (65.52% reduction vs. S1), **94.02 ± 0.18% 5-seed mAP50** (unified Table 2 protocol; 93.98 ± 0.23% original Table 9), and **78.74 FPS** model-only (**56.66 FPS** end-to-end including CPU preprocessing).
 
 ---
 
@@ -26,27 +27,38 @@ weights/
     yolo12n-spd_full_best.pt       YOLO12n + SPD-Conv, Full preprocessing (S12)
     yolo12n-p2_full_best.pt        YOLO12n + P2 head, Full preprocessing (S18)
     bacillinet12_best.pt           BacilliNet12, Full preprocessing (S24, Proposed)
+manifests/
+    checkpoint_metadata_manifest.csv  SHA-256 checksums, embedded YAML & train_args for weights/
+    subset_image_lists.csv            Actual train/val/test image lists & SHA-256 checksums*
+    test_per_image_counts.csv         Per-image test GT/pred counts, e_i, TP/FP/FN*
+    test_per_image_predictions.csv    Per-image test bounding-box predictions*
+    test_summary_verification.csv     Aggregated verification totals matching Tables 5 & 13*
 spdconv_register.py                Shared SPDConv module & Ultralytics registration
 Preprocessing.py                   Multi-stage Median + CLAHE + CIELAB pipeline (Eqs. 1–6)
-audit_dataset.py                   Two-stage integrity audit (MD5/SHA-256, dHash, SSIM)
+audit_dataset.py                   Two-stage duplicate/overlap FoV audit (MD5/SHA-256, dHash, SSIM)
 Training.py                        24-scenario ablation training (Table 2 & Table 3)
 stability_seeds.py                 5-seed stability training (Tables 9–10; original & unified protocol)
-evaluate_frozen.py                 Validation-frozen tau*_val evaluation and counting metrics (Tables 4, 5, 13)
+evaluate_frozen.py                 Validation-frozen tau*_val evaluation & counting metrics (Tables 4, 5, 13)
 stratified_recall.py               Matched-recall precision and size/crowding/contrast-stratified recall (Table 7)
-paired_bootstrap.py                Paired FoV-level bootstrap CIs and Wilcoxon tests, S24 vs. S6/S12/S18 (Table 11)
-export_reviewer_artifacts.py       Subset image lists, SHA-256, per-image test counts/boxes, density strata (Table 14)
+export_reviewer_artifacts.py       Exports split manifests, SHA-256, per-image test counts/boxes (Table 14)
 benchmark_speed.py                 GPU model-only + CPU offline end-to-end latency benchmark (Table 8)
-detect_count_compare.py            Qualitative 2x2 detection & counting comparison, per-image TP/FP/FN (Table 12)
-scripts/plot_results.py            Fig. 7 (from Table 6) and Fig. 8a–b, 9a–b computed from the trained models
+detect_count_compare.py            Qualitative 2x2 visualization at fixed conf = 0.25 (Table 12)
+scripts/plot_results.py            Fig. 7 (from Table 6) and Fig. 8a–b, 9a–b computed from trained models
 tests/test_preprocessing.py        Unit tests (signed subtraction, empty-mask, clipping, determinism)
 results/                           All synchronized paper tables (Tables 1–15) in CSV format
 weights_map_example.yaml           Scenario-to-weights mapping template
 requirements.txt                   Python dependencies
-CITATION.cff / .zenodo.json        Zenodo archival & citation metadata
+CITATION.cff / .zenodo.json        Zenodo archival & citation metadata (v2.1.0)
 LICENSE                            GNU AGPL-3.0
 ```
+*Generated by `export_reviewer_artifacts.py` and archived directly in the immutable Zenodo release (`v2.1.0`) for independent verification.*
 
-The four configurations share the same modified YOLO12n backbone (narrower C3k2 blocks in the first two stages, one A2C2f block with area 1 in each of the P4 and P5 stages) and use area attention in the P4 fusion block of the neck. They differ in the first two downsampling layers (strided Conv vs. SPD-Conv), in the P2 branch, and in the P3 fusion block: the standard baseline (`yolo12n-standard.yaml`, S1–S6) uses an A2C2f block there, while the SPD-Conv, P2-head and BacilliNet12 configurations use a C3k2 block. The released weights were trained with exactly these files.
+### Architectural Specification Note (Exact Match to YAML & Weights)
+
+The four YAML files in `Configs/` and the four trained checkpoints in `weights/` share the same Nano-scaled YOLO12 backbone (narrower `C3k2` blocks in the first two stages, one `A2C2f` block with area = 1 in each of P4 and P5) and area attention in the P4 neck fusion block. They differ in:
+1. The first two downsampling layers (strided `Conv` vs. `SPDConv`),
+2. The optional stride-4 `P2` detection branch, and
+3. **Layer 14 (P3 neck fusion block):** `Configs/yolo12n-standard.yaml` (and `weights/yolo12n_standard.pt`) uses `A2C2f`, whereas `Configs/yolo12n-spd.yaml`, `Configs/yolo12n-p2.yaml`, and `Configs/bacillinet12.yaml` (and their corresponding checkpoints) use `C3k2`. See `manifests/checkpoint_metadata_manifest.csv` for the exact embedded YAML names, SHA-256 hashes, and training metadata of each released checkpoint.
 
 ---
 
@@ -65,25 +77,34 @@ python -m unittest discover -s tests -v
 
 ---
 
-## Dataset Partition (Table 1)
+## Dataset Partition, Governance & Integrity Note (Table 1)
 
-Primary dataset: **1,438 unique ZN-stained sputum smear FoVs** (60 patient slides, 0 bacillus-negative FoVs, 11,447 annotated bacilli), partitioned at the **slide (patient) level** during data preparation (see the note at the end):
+Primary dataset: **1,438 unique ZN-stained sputum smear FoVs** (from 60 patient slides, 0 bacillus-negative FoVs, 11,447 annotated bacilli; `1,150/144/144` train/val/test split):
 
-| Subset | Slides (Patients) | Unique Images (FoVs) | Mean FoVs/Slide | Total Annotations | Bacilli/Image | Share (%) |
+| Subset | Planned Slides (Patients) | Unique Images (FoVs) | Mean FoVs/Slide | Total Annotations | Bacilli/Image | Share (%) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | Train | 48 | 1,150 | 23.96 | 9,177 | 7.98 | 80.0 |
 | Val | 6 | 144 | 24.00 | 1,132 | 7.86 | 10.0 |
 | Test | 6 | 144 | 24.00 | 1,138 | 7.90 | 10.0 |
 | **Total** | **60** | **1,438** | **23.97** | **11,447** | **7.96** | **100.0** |
 
-The raw images are publicly available from the dataset described in H. Yuniarti et al., "A Comprehensive Raw Dataset of Ziehl-Neelsen-Stained Sputum Smear Microscopy Images for Mycobacterium Tuberculosis Detection," *Data in Brief*, vol. 67, 112908, 2026, [doi:10.1016/j.dib.2026.112908](https://doi.org/10.1016/j.dib.2026.112908). The train/validation/test split used here differs from the split in that dataset; the file lists of each subset are written by `export_reviewer_artifacts.py` to `manifests/`, so the experimental data can be rebuilt from the raw images with `Preprocessing.py`.
+- **Public Raw Dataset & Ethics:** Raw microscopic images are publicly available from H. Yuniarti et al., *"A Comprehensive Raw Dataset of Ziehl-Neelsen-Stained Sputum Smear Microscopy Images for Mycobacterium Tuberculosis Detection,"* *Data in Brief*, vol. 67, 112908, 2026 ([doi:10.1016/j.dib.2026.112908](https://doi.org/10.1016/j.dib.2026.112908), hosted on Mendeley Data). All images were fully anonymized prior to acquisition and release; no raw clinical images are redistributed in this repository.
+- **Data Partition Limitation:** The partition was originally prepared at the slide level, but the slide-to-FoV mapping records were subsequently lost due to a hardware failure. Consequently, the two-stage audit in `audit_dataset.py` (MD5/SHA-256 exact hashing, followed by 64-bit dHash ≤ 8 and SSIM ≥ 0.85) verifies only image-level uniqueness and the absence of duplicate or overlapping FoVs across partitions; it does **not** independently prove zero slide or patient overlap.
+- **Table 11 Reporting Note:** Because slide identifiers per FoV are unavailable, within-slide correlation cannot be modeled. Accordingly, FoV-level bootstrap confidence intervals and inferential *p*-values were removed from Table 11 (`results/table11_multiseed_descriptive_differences.csv`), which reports descriptive multi-seed differences directly from Table 10.
+
+---
+
+## Threshold Protocol Distinction (Quantitative vs. Qualitative)
+
+- **Quantitative Evaluation (Tables 4, 5, 10, 11, and 13–15):** All threshold-dependent test metrics use each scenario's validation-frozen F1-maximizing threshold (`tau*_val`, selected exclusively on the 144-image validation set under fixed NMS IoU = 0.70, `max_det = 300`, match IoU ≥ 0.50).
+- **Qualitative Five-Image Inspection (Section 4.5, Table 12, `detect_count_compare.py`):** Uses a **fixed common visualization threshold of `conf = 0.25`** (distinct from `tau*_val`) specifically to expose borderline false positives and faint-bacillus detections across models.
 
 ---
 
 ## Quick Usage
 
 ```bash
-# 1. Dataset integrity audit (MD5/SHA-256, dHash <= 8, SSIM >= 0.85)
+# 1. Dataset uniqueness & duplicate/overlap FoV audit (MD5/SHA-256, dHash <= 8, SSIM >= 0.85)
 python audit_dataset.py --data-root /path/to/DATASET_FIX --out-dir manifests
 
 # 2. Multi-stage preprocessing (generates all 5 variants)
@@ -93,31 +114,25 @@ python Preprocessing.py --src /path/to/DATASET_FIX --out-root /path/to/datasets
 python Training.py --data-root /path/to/datasets --cfg-dir Configs
 
 # 4. Unified 5-seed stability across architectures (Table 10)
-python stability_seeds.py --data /path/to/datasets/DATASET_FULL_BOOST/data_preprocessed.yaml \
-    --cfg Configs/bacillinet12.yaml --protocol unified --seeds 0 42 128 512 1024
+python stability_seeds.py --data /path/to/datasets/DATASET_FULL_BOOST/data_preprocessed.yaml     --cfg Configs/bacillinet12.yaml --protocol unified --seeds 0 42 128 512 1024
 
 # 5. Validation-frozen threshold selection & test-set counting evaluation (Tables 4, 5, 13)
 python evaluate_frozen.py --weights weights/bacillinet12_best.pt --data-dir /path/to/datasets/DATASET_FULL_BOOST
 
 # 6. Model-only & End-to-End CPU+GPU latency benchmark (Table 8)
-python benchmark_speed.py --data /path/to/datasets/DATASET_FULL_BOOST/data_preprocessed.yaml \
-    --raw-test-images /path/to/DATASET_FIX/test/images --weights-map weights_map_example.yaml
+python benchmark_speed.py --data /path/to/datasets/DATASET_FULL_BOOST/data_preprocessed.yaml     --raw-test-images /path/to/DATASET_FIX/test/images --weights-map weights_map_example.yaml
 
-# 7. Figures 8a-b and 9a-b from the four models in weights/ (also saves the plotted data as CSV)
+# 7. Figures 8a-b and 9a-b from the four models in weights/ (also saves plotted data as CSV)
 python scripts/plot_results.py --data-dir /path/to/datasets/DATASET_FULL_BOOST --out-dir figures
 
 # 8. Matched-recall precision and stratified recall (Table 7)
 python stratified_recall.py --data-dir /path/to/datasets/DATASET_FULL_BOOST
 
-# 9. Qualitative comparison and TP/FP/FN on one test image (Table 12, conf = 0.25)
+# 9. Qualitative comparison and TP/FP/FN on one test image (Table 12, fixed visualization conf = 0.25)
 python detect_count_compare.py --image /path/to/test/images/IMAGE.png --label /path/to/test/labels/IMAGE.txt
 
-# 10. Paired FoV-level bootstrap, S24 vs. S6/S12/S18 (Table 11)
-python paired_bootstrap.py --data-dir /path/to/datasets/DATASET_FULL_BOOST --out-dir bootstrap
-
-# 11. Subset image lists, per-image test predictions/counts and density strata (manifests/, Table 14)
-python export_reviewer_artifacts.py --dataset /path/to/datasets/DATASET_FULL_BOOST \
-    --raw-dataset /path/to/DATASET_FIX --out-dir manifests
+# 10. Export subset image lists, SHA-256, per-image test predictions/counts, and density strata (manifests/, Table 14)
+python export_reviewer_artifacts.py --dataset /path/to/datasets/DATASET_FULL_BOOST     --raw-dataset /path/to/DATASET_FIX --out-dir manifests
 ```
 
 ---
@@ -131,17 +146,10 @@ python export_reviewer_artifacts.py --dataset /path/to/datasets/DATASET_FULL_BOO
 | S18: + P2 head | – | – | 0.35 | 90.49 | 94.89 | 92.64 | 91.02 | 42.26 | 91.11 ± 0.36 | 77.58 | 56.05 | 0.99 |
 | **S24: BacilliNet12 (Proposed)** | **3.12** | **10.4** | **0.37** | **90.58** | **91.47** | **91.02** | **94.05** | **43.71** | **94.02 ± 0.18** | **78.74** | **56.66** | **0.80** |
 
-All synchronized CSV tables (`table1_dataset_split.csv` through `table15_comparison_previous_studies.csv`) are stored under `results/`.
+All synchronized CSV tables (`table1_dataset_split.csv` through `table15_comparison_previous_studies.csv`, including the updated `table5_threshold_sensitivity.csv` and `table11_multiseed_descriptive_differences.csv`) are stored under `results/`.
 
 ---
 
 ## Citation & License
 
 Licensed under **GNU AGPL-3.0** (`LICENSE`). See `CITATION.cff` and `.zenodo.json` for Zenodo archival metadata.
-
-
-## Data Partition Integrity & Bootstrap Note
-
-The dataset was split at the slide level during initial data preparation (48/6/6 slides). The original slide-to-FoV mapping records were later lost due to a hardware failure, so the slide assignment of each FoV can no longer be reconstructed and no slide-level analysis is reported. Partition independence was instead verified with the two-stage duplicate screening in `audit_dataset.py` (MD5/SHA-256 exact hashing, then 64-bit dHash ≤ 8 confirmed with SSIM ≥ 0.85), which found 0 overlapping FoVs.
-
-The paired 95% confidence intervals in Table 11 come from a FoV-level paired bootstrap over the 144 test FoVs (10,000 resamples, `paired_bootstrap.py`). Table 14 reports counting accuracy stratified by bacilli density per FoV.

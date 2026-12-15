@@ -5,9 +5,10 @@ Two-stage dataset integrity audit for BacilliNet12 (Section 3.2):
      across train/val/test partitions to verify zero overlapping FoVs.
   3. Export image-level partition lists and SHA-256 checksums.
 
-Note: Original slide-to-FoV mapping records were lost due to a hardware failure;
-partition independence is therefore verified programmatically via the two-stage
-duplicate audit above.
+Note: Original slide-to-FoV mapping records were lost due to a hardware failure.
+Consequently, this two-stage hash and SSIM audit verifies only image-level
+uniqueness and the absence of duplicate or overlapping FoVs across partitions;
+it does not independently prove zero slide or patient overlap.
 
 Usage:
     python audit_dataset.py --data-root /path/to/DATASET_FIX --out-dir manifests

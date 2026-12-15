@@ -12,8 +12,9 @@ Protocol:
   - Reports the Table 4 row: tau*_val, validation mAP50, P/R/F1 at tau*_val,
     and test mAP50 / mAP50-95.
 
-The file also contains the helpers used for the FoV-level paired bootstrap (144 test FoVs)
-CIs and the Holm-Bonferroni adjustment.
+Note: FoV-level bootstrap helpers retained below are kept for reference only;
+in the revised manuscript, inferential FoV-level CIs and p-values were omitted
+from Table 11 because slide-to-FoV mapping records are unavailable.
 
 Usage:
     python evaluate_frozen.py --weights weights/bacillinet12_best.pt \

@@ -12,7 +12,10 @@ Each panel shows the predicted bounding boxes and the total number of
 detected bacilli. The input image must already be preprocessed in the same
 way as the training data (see Preprocessing.py). With --label, the script also
 prints the predicted count, e_i and TP/FP/FN (match IoU >= 0.50) of each model,
-as in Table 12. The qualitative figures use conf = 0.25 (NMS IoU 0.70).
+as in Table 12. Qualitative visualizations and Table 12 intentionally use a
+fixed common visualization threshold of conf = 0.25 (NMS IoU 0.70), which is
+distinct from the model-specific validation-frozen thresholds (tau*_val) used
+for full-test-set quantitative metrics in Tables 4, 5, 10, 11, and 13-15.
 
 Example:
     python detect_count_compare.py --image path/to/test/images/Screenshot_74.png \

@@ -1,5 +1,10 @@
 """
-Paired FoV-level bootstrap comparison of S24 against S6, S12 and S18 (Table 11).
+Archived FoV-level bootstrap helper (NOT used for the revised Table 11).
+
+Note: In the revised manuscript, FoV-level bootstrap CIs and Wilcoxon p-values
+were removed from Table 11 because slide-to-FoV mapping records were lost,
+preventing cluster-adjusted uncertainty estimation. Table 11 now reports
+descriptive multi-seed differences directly from Table 10.
 
 Each model predicts every test FoV once (conf = 0.001, NMS IoU = 0.70,
 max_det = 300). A bootstrap resample draws the 144 test FoVs with replacement,

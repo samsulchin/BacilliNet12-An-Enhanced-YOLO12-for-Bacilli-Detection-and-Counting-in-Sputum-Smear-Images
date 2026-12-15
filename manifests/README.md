@@ -21,7 +21,7 @@ python build_split_manifest.py --data-root /path/to/DATASET_FIX --out-dir manife
 
 ## Per-image test results (144 test FoVs)
 
-Not yet included in this version; they will be added in a later release. Written by `export_reviewer_artifacts.py` from the preprocessed dataset (`DATASET_FULL_BOOST`) and the four released checkpoints:
+Included since release v2.1.0. Written by `export_reviewer_artifacts.py` from the preprocessed dataset (`DATASET_FULL_BOOST`) and the four released checkpoints:
 
 - `test_per_image_counts.csv`: per test FoV, the image SHA-256, ground-truth count and, for S6, S12, S18 and S24 at their validation-frozen thresholds, the predicted count, signed error `e_i`, `|e_i|`, TP, FP and FN.
 - `test_per_image_predictions.csv`: every predicted box (`x1, y1, x2, y2` in pixels, confidence, best IoU with a ground-truth box, TP flag).

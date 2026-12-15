@@ -1,27 +1,32 @@
 """
-Export the image lists and per-image test results that accompany the release.
+Export the per-image test results that accompany the release (144 test FoVs).
 
-  manifests/subset_image_lists.csv (+ train_list.csv, val_list.csv, test_list.csv)
-      Every image of each subset with its ground-truth bacilli count and SHA-256.
   manifests/test_per_image_counts.csv
-      Per test FoV: ground-truth count and, for S6, S12, S18 and S24 at their
-      validation-frozen thresholds, the predicted count, e_i, |e_i|, TP, FP and FN.
+      Per test FoV: image SHA-256, ground-truth count and, for S6, S12, S18 and
+      S24 at their validation-frozen thresholds, the predicted count, e_i,
+      |e_i|, TP, FP and FN.
   manifests/test_per_image_predictions.csv
-      Every predicted box (x1, y1, x2, y2, confidence, best IoU, TP flag).
+      Every predicted box (x1, y1, x2, y2 in pixels, confidence, best IoU with a
+      ground-truth box, TP flag).
   manifests/test_summary_verification.csv
-      Totals per model, to check against Tables 5 and 13.
+      Totals per model next to the values reported in Table 13, with a flag
+      that says whether they match.
   manifests/table14_density_stratified_counting.csv
       S6 and S24 counting accuracy by bacilli density per FoV (Table 14).
 
+The split lists and SHA-256 checksums of all 1,438 images are written by
+build_split_manifest.py; pass --raw-dataset to run it from here as well.
+
 Protocol: NMS IoU 0.70, max_det 300, match IoU 0.50 (same as evaluate_frozen.py).
+The test images must be the preprocessed ones (DATASET_FULL_BOOST), produced by
+    python Preprocessing.py --src /path/to/DATASET_FIX --out-root /path/to --scenarios DATASET_FULL_BOOST
 
 Usage (from the repository root):
     python export_reviewer_artifacts.py --dataset /path/to/DATASET_FULL_BOOST \
-        --weights-dir weights --out-dir manifests --device 0
+        --raw-dataset /path/to/DATASET_FIX --weights-dir weights --out-dir manifests --device 0
 
 Options:
-    --raw-dataset /path/to/DATASET_FIX   hash the raw images instead of the preprocessed ones
-    --auto-val-tau                       select tau*_val on val/ instead of using the Table 4 values
+    --auto-val-tau   select tau*_val on val/ instead of using the Table 4 values
 """
 from __future__ import annotations
 
@@ -36,9 +41,9 @@ from ultralytics import YOLO
 
 from evaluate_frozen import IMAGE_EXTS, match_flags, read_gt_boxes, select_tau_val, summarize
 
-SPLITS = ("train", "val", "test")
 NMS_IOU = 0.70
 MAX_DET = 300
+REPO = Path(__file__).resolve().parent
 
 # (model, weights file, tau*_val from Table 4)
 DEFAULT_MODELS = [
@@ -47,38 +52,23 @@ DEFAULT_MODELS = [
     ("S18", "yolo12n-p2_full_best.pt", 0.35),
     ("S24", "bacillinet12_best.pt", 0.37),
 ]
+CHECK_COLUMNS = ("TP", "FP", "FN", "sum_ei", "MAE")
 
 
 def list_images(folder: Path) -> List[Path]:
     if not folder.exists():
         return []
-    return sorted(p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTS)
+    return sorted((p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTS),
+                  key=lambda p: p.name)
 
 
-def count_labels(lbl_path: Path) -> int:
-    if not lbl_path.exists():
-        return 0
-    return sum(1 for ln in lbl_path.read_text(encoding="utf-8").splitlines() if ln.strip())
-
-
-def export_subset_lists(dataset_dir: Path, hash_dir: Path, out_dir: Path) -> None:
-    all_rows = []
-    for split in SPLITS:
-        rows = []
-        for img_path in list_images(dataset_dir / split / "images"):
-            raw_path = hash_dir / split / "images" / img_path.name
-            rows.append({
-                "subset": split,
-                "image_filename": img_path.name,
-                "gt_bacilli": count_labels(dataset_dir / split / "labels" / f"{img_path.stem}.txt"),
-                "sha256": hashlib.sha256((raw_path if raw_path.exists() else img_path).read_bytes()).hexdigest(),
-            })
-        pd.DataFrame(rows).to_csv(out_dir / f"{split}_list.csv", index=False)
-        print(f"  {split:5s}: {len(rows):4d} images, {sum(r['gt_bacilli'] for r in rows):5d} bacilli")
-        all_rows += rows
-
-    pd.DataFrame(all_rows).to_csv(out_dir / "subset_image_lists.csv", index=False)
-    print(f"  total: {len(all_rows):4d} images, {sum(r['gt_bacilli'] for r in all_rows):5d} bacilli\n")
+def table13_reference() -> Dict[str, Dict[str, float]]:
+    """Reported TP, FP, FN, sum(e_i) and MAE per model (results/table13_counting_144_test_images.csv)."""
+    path = REPO / "results" / "table13_counting_144_test_images.csv"
+    if not path.exists():
+        return {}
+    df = pd.read_csv(path)
+    return {str(r["No"]): {c: r[c] for c in CHECK_COLUMNS} for _, r in df.iterrows()}
 
 
 def density_table(per_image: pd.DataFrame, base: str = "S6", proposed: str = "S24") -> pd.DataFrame:
@@ -109,9 +99,15 @@ def density_table(per_image: pd.DataFrame, base: str = "S6", proposed: str = "S2
 def export_test_results(dataset_dir: Path, weights_dir: Path, out_dir: Path, device: str, auto_val_tau: bool) -> None:
     img_dir, lbl_dir = dataset_dir / "test" / "images", dataset_dir / "test" / "labels"
     test_imgs = list_images(img_dir)
-    per_image: Dict[str, Dict[str, object]] = {p.name: {"image_filename": p.name} for p in test_imgs}
+    if not test_imgs:
+        raise SystemExit(f"No test images found in {img_dir}")
+    per_image: Dict[str, Dict[str, object]] = {
+        p.name: {"image_filename": p.name, "image_sha256": hashlib.sha256(p.read_bytes()).hexdigest()}
+        for p in test_imgs
+    }
     box_rows: List[Dict[str, object]] = []
     summary_rows: List[Dict[str, object]] = []
+    reference = table13_reference()
 
     for sid, wfile, table_tau in DEFAULT_MODELS:
         wpath = weights_dir / wfile
@@ -140,7 +136,7 @@ def export_test_results(dataset_dir: Path, weights_dir: Path, out_dir: Path, dev
             row[f"{sid}_abs_ei"] = abs(len(boxes) - len(gt))
             row[f"{sid}_TP"], row[f"{sid}_FP"], row[f"{sid}_FN"] = tp, fp, fn
 
-            for k in range(len(boxes)):
+            for k in np.argsort(-scores, kind="stable"):
                 x1, y1, x2, y2 = (round(float(v), 2) for v in boxes[k])
                 box_rows.append({
                     "model": sid, "tau_val": tau, "image_filename": p.name,
@@ -151,28 +147,39 @@ def export_test_results(dataset_dir: Path, weights_dir: Path, out_dir: Path, dev
                 })
 
         s = summarize(records, tau)
-        summary_rows.append({"Model": sid, "tau_val": tau, **{k: v for k, v in s.items() if k != "conf"}})
+        row = {"Model": sid, "tau_val": tau, "n_images": len(records),
+               "GT": sum(r["TP"] + r["FN"] for r in records),
+               "Pred": sum(r["TP"] + r["FP"] for r in records),
+               **{k: v for k, v in s.items() if k != "conf"}}
+        ref = reference.get(sid)
+        if ref is not None:
+            for c in CHECK_COLUMNS:
+                row[f"table13_{c}"] = ref[c]
+            row["matches_table13"] = int(all(abs(float(row[c]) - float(ref[c])) < 1e-6 for c in CHECK_COLUMNS))
+        summary_rows.append(row)
+        print(f"  {sid}: tau={tau:.2f} TP={s['TP']} FP={s['FP']} FN={s['FN']} MAE={s['MAE']}"
+              + ("" if ref is None else f"  (Table 13: {ref['TP']}/{ref['FP']}/{ref['FN']}/{ref['MAE']})"))
 
     per_image_df = pd.DataFrame(list(per_image.values()))
-    per_image_df.to_csv(out_dir / "test_per_image_counts.csv", index=False)
+    per_image_df.to_csv(out_dir / "test_per_image_counts.csv", index=False, lineterminator="\n")
     if {"S6_pred", "S24_pred"} <= set(per_image_df.columns):
         table14 = density_table(per_image_df)
-        table14.to_csv(out_dir / "table14_density_stratified_counting.csv", index=False)
-        print("Density-stratified counting (Table 14):")
-        print(table14.to_string(index=False) + "\n")
-    pd.DataFrame(box_rows).to_csv(out_dir / "test_per_image_predictions.csv", index=False)
+        table14.to_csv(out_dir / "table14_density_stratified_counting.csv", index=False, lineterminator="\n")
+        print("\nDensity-stratified counting (Table 14):")
+        print(table14.to_string(index=False))
+    pd.DataFrame(box_rows).to_csv(out_dir / "test_per_image_predictions.csv", index=False, lineterminator="\n")
     summary = pd.DataFrame(summary_rows)
-    summary.to_csv(out_dir / "test_summary_verification.csv", index=False)
+    summary.to_csv(out_dir / "test_summary_verification.csv", index=False, lineterminator="\n")
 
-    print("Test-set totals (compare with Tables 5 and 13):")
+    print("\nTest-set totals (compare with Tables 5 and 13):")
     print(summary.to_string(index=False))
     print(f"\nSaved to {out_dir.resolve()}")
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(description="Export subset image lists and per-image test results.")
-    p.add_argument("--dataset", required=True, type=Path, help="DATASET_FULL_BOOST with train/val/test.")
-    p.add_argument("--raw-dataset", type=Path, help="DATASET_FIX, to hash the raw images.")
+    p = argparse.ArgumentParser(description="Export per-image test results (and optionally the split lists).")
+    p.add_argument("--dataset", required=True, type=Path, help="Preprocessed DATASET_FULL_BOOST with val/ and test/.")
+    p.add_argument("--raw-dataset", type=Path, help="Raw DATASET_FIX: also write the split lists and SHA-256 checksums.")
     p.add_argument("--weights-dir", default=Path("weights"), type=Path)
     p.add_argument("--out-dir", default=Path("manifests"), type=Path)
     p.add_argument("--device", default="0")
@@ -180,8 +187,13 @@ def main() -> None:
     args = p.parse_args()
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
-    print("Subset image lists")
-    export_subset_lists(args.dataset, args.raw_dataset or args.dataset, args.out_dir)
+    if args.raw_dataset:
+        import subprocess
+        import sys
+        print("Split lists and SHA-256 checksums")
+        subprocess.run([sys.executable, str(REPO / "build_split_manifest.py"), "--data-root", str(args.raw_dataset),
+                        "--preprocessed", str(args.dataset), "--out-dir", str(args.out_dir)], check=True)
+        print()
     print("Per-image test results")
     export_test_results(args.dataset, args.weights_dir, args.out_dir, args.device, args.auto_val_tau)
 

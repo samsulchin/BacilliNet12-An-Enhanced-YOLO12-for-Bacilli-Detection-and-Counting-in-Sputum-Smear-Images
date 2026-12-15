@@ -1,0 +1,5 @@
+subset,images,annotations,table1_images,table1_annotations,matches_table1,non_zero_class_ids
+train,1150,9177,1150,9177,1,
+val,144,1132,144,1132,1,
+test,144,1138,144,1138,1,1
+total,1438,11447,1438,11447,1,

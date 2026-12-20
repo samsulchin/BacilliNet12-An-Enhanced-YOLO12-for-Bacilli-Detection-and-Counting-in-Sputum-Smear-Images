@@ -9,7 +9,7 @@ BacilliNet12 extends **YOLO12 Nano** (`3.12 M` parameters, `10.4` GFLOPs at `640
 - **P2 Detection Head (stride 4)** complementing P3/P4/P5 to recover very small and densely clustered bacilli.
 - **Multi-stage Preprocessing**: Median filter (`3×3`) → CLAHE on `L*` (`clipLimit=2.0`, `8×8`) → CIELAB `a*` red-channel Otsu enhancement (`Eqs. 1–6`).
 
-On the held-out **test partition** (144 FoVs, 1,138 bacilli; `1,150/144/144` fixed split, see the Partition & Limitations Note below), BacilliNet12 (S24) achieves **94.05% mAP50**, **43.71% mAP50-95**, **90.58% precision**, **91.47% recall**, **0.80 bacilli/image MAE** (65.52% reduction vs. S1), **94.02 ± 0.18% 5-seed mAP50** (unified Table 2 protocol; 93.98 ± 0.23% original Table 9), and **78.74 FPS** model-only (**56.66 FPS** end-to-end including CPU preprocessing).
+On the held-out **test partition** (144 FoVs, 1,138 bacilli; `1,150/144/144` fixed split, see the Partition & Limitations Note below), BacilliNet12 (S24) achieves **94.05% mAP50**, **43.71% mAP50-95**, **90.60% precision**, **91.48% recall**, **0.80 bacilli/image MAE** (65.52% reduction vs. S1), **94.02 ± 0.18% 5-seed mAP50** (unified Table 2 protocol; 93.98 ± 0.23% original Table 9), and **78.74 FPS** model-only (**56.66 FPS** end-to-end including CPU preprocessing).
 
 ---
 
@@ -149,10 +149,10 @@ python export_reviewer_artifacts.py --dataset /path/to/datasets/DATASET_FULL_BOO
 
 | Model (Full Preprocessing) | Params (M) | GFLOPs | τ*val | P (%) | R (%) | F1 (%) | Test mAP50 (%) | Test mAP50-95 (%) | 5-Seed mAP50 (%) | Model FPS | E2E FPS | MAE |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| S6: Standard YOLO12n | 2.56 | 6.3 | 0.38 | 82.84 | 83.06 | 82.95 | 89.64 | 42.85 | 89.48 ± 0.52 | 75.36 | 54.88 | 1.85 |
-| S12: + SPD-Conv | – | – | 0.46 | 92.50 | 86.54 | 89.42 | 92.05 | 41.80 | 91.96 ± 0.39 | 86.51 | 60.57 | 1.22 |
-| S18: + P2 head | – | – | 0.35 | 90.49 | 94.89 | 92.64 | 91.02 | 42.26 | 91.11 ± 0.36 | 77.58 | 56.05 | 0.99 |
-| **S24: BacilliNet12 (Proposed)** | **3.12** | **10.4** | **0.37** | **90.58** | **91.47** | **91.02** | **94.05** | **43.71** | **94.02 ± 0.18** | **78.74** | **56.66** | **0.80** |
+| S6: Standard YOLO12n | 2.56 | 6.3 | 0.38 | 82.82 | 83.04 | 82.93 | 89.64 | 42.85 | 89.48 ± 0.52 | 75.36 | 54.88 | 1.85 |
+| S12: + SPD-Conv | – | – | 0.46 | 92.49 | 86.56 | 89.42 | 92.05 | 41.80 | 91.96 ± 0.39 | 86.51 | 60.57 | 1.22 |
+| S18: + P2 head | – | – | 0.35 | 90.53 | 94.90 | 92.66 | 91.02 | 42.26 | 91.11 ± 0.36 | 77.58 | 56.05 | 0.99 |
+| **S24: BacilliNet12 (Proposed)** | **3.12** | **10.4** | **0.37** | **90.60** | **91.48** | **91.04** | **94.05** | **43.71** | **94.02 ± 0.18** | **78.74** | **56.66** | **0.80** |
 
 All synchronized CSV tables (`table1_dataset_split.csv` through `table15_comparison_previous_studies.csv`, including the updated `table5_threshold_sensitivity.csv` and `table11_multiseed_descriptive_differences.csv`) are stored under `results/`.
 
